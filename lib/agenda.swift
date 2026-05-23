@@ -435,7 +435,14 @@ func promptEvent(options: Options) throws {
         )
     }
 
-    let chosenTitle = try gumChoose(writable.map { $0.title }, header: "Calendar")
+    let calendarChoices = writable.enumerated().map { index, calendar in
+        "\(index + 1). \(calendar.title) — \(calendar.source.title)"
+    }
+    let chosenCalendarText = try gumChoose(calendarChoices, header: "Calendar")
+    guard let chosenIndex = calendarChoices.firstIndex(of: chosenCalendarText) else {
+        throw AgendaError(description: "selected calendar was not recognized")
+    }
+    let chosenCalendar = writable[chosenIndex]
 
     let title = try gumInput(prompt: "Title")
     guard !title.isEmpty else {
@@ -468,7 +475,7 @@ func promptEvent(options: Options) throws {
     let notesText = try gumWrite(prompt: "Notes (optional, ctrl-d to finish)")
     let notesValue: String? = notesText.isEmpty ? nil : notesText
 
-    let summary = "\(title) on \(chosenTitle) at \(startText)"
+    let summary = "\(title) on \(chosenCalendar.title) at \(startText)"
     if !gumConfirm("Create '\(summary)'?") {
         if options.json {
             try printJSON(["cancelled": true])
@@ -479,7 +486,7 @@ func promptEvent(options: Options) throws {
     }
 
     var built = options
-    built.calendar = chosenTitle
+    built.calendar = chosenCalendar.calendarIdentifier
     built.title = title
     built.start = startText
     built.end = endValue
